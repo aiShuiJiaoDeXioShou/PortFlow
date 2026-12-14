@@ -1,0 +1,45 @@
+name: Check Apple notarization
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build macOS 运行编号（仅查询，不重新提交）"
+        type: string
+        required: true
+
+permissions:
+  actions: read
+
+jobs:
+  status:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    environment: macos-release
+    timeout-minutes: 5
+    steps:
+      - name: Find the signing interval for this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" |
+            jq -e '.jobs[] | select(.name == "sign" and .workflow_name == "Build macOS" and .started_at)
+              | {start: .started_at, end: (.completed_at // (now | todateiso8601))}' > "$RUNNER_TEMP/interval.json"
+      - name: Report only matching submission times and states
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -eo pipefail
+          xcrun notarytool history --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD" --output-format json |
+            jq -r --slurpfile window "$RUNNER_TEMP/interval.json" '
+              [.history[] | select(.name == "submission.zip" or (.name | test("^PortFlow-[0-9.]+-universal[.]dmg$")))
+               | (.createdDate | sub("[.][0-9]+Z$"; "Z")) as $time
+               | select($time >= $window[0].start and $time <= $window[0].end)
+               | if .name == "submission.zip" then "App" else "DMG" end as $item
+               | "\($item) \($time) \(.status)"]
+              | if length == 0 then "No matching submission" else .[] end' | tee -a "$GITHUB_STEP_SUMMARY"
