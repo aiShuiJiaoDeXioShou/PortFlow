@@ -93,7 +93,7 @@ jobs:
   sign:
     needs: [build, check]
     if: needs.check.outputs.exists == 'false' || (github.event_name == 'workflow_dispatch' && inputs.signing_test)
-    runs-on: macos-26
+    runs-on: macos-26-intel
     environment: macos-release
     concurrency:
       group: portflow-sign-${{ needs.build.outputs.version }}
