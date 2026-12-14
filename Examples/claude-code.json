@@ -1,0 +1,12 @@
+{
+  "id": "claude-code",
+  "name": "Claude Code",
+  "sshHost": "dev.example.com",
+  "sshPort": 22,
+  "user": "dev",
+  "localPort": 8317,
+  "remoteHost": "127.0.0.1",
+  "remotePort": 8317,
+  "autoReconnect": true,
+  "connectOnLaunch": false
+}

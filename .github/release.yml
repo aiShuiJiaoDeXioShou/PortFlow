@@ -1,0 +1,18 @@
+changelog:
+  exclude:
+    labels: [skip-changelog]
+  categories:
+    - title: 重要变化
+      labels: [breaking-change]
+    - title: 新功能
+      labels: [enhancement, feature]
+    - title: 性能与体验
+      labels: [performance, ui, accessibility]
+    - title: 问题修复
+      labels: [bug, fix]
+    - title: 文档与示例
+      labels: [documentation]
+    - title: 构建与维护
+      labels: [ci, dependencies, maintenance]
+    - title: 其他更新
+      labels: ['*']

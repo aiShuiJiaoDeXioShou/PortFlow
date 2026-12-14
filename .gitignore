@@ -1,0 +1,14 @@
+.build/
+.swiftpm/
+.DS_Store
+dist/
+Design/
+*.xcuserstate
+xcuserdata/
+*.p12
+*.mobileprovision
+.env*
+*.pem
+*.key
+*.log
+__pycache__/
