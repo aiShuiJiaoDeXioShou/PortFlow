@@ -12,3 +12,8 @@ xcuserdata/
 *.key
 *.log
 __pycache__/
+*.p8
+*.pfx
+*.cer
+*.certSigningRequest
+*.keychain-db

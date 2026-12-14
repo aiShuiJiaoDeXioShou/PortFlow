@@ -30,7 +30,7 @@ PortFlow 管理 SSH 本地端口转发。把开发服务器上的 API、数据�
 
 从 [GitHub Releases](https://github.com/aiShuiJiaoDeXioShou/PortFlow/releases) 下载通用版 DMG，将 PortFlow 拖入「应用程序」。也可以解压 ZIP 安装。两个安装包都包含命令行工具。
 
-当前构建采用临时签名，未经 Apple 公证，macOS 可能提示无法验证开发者。可选择[从源码构建](#从源码构建)。下载两个安装包和同一版本的 `SHA256SUMS` 后，可在下载目录执行 `shasum -a 256 -c SHA256SUMS` 检查文件完整性。
+v1.0.3 和普通 CI 测试包采用临时签名，未经 Apple 公证，macOS 可能提示无法验证开发者。后续版本的签名和公证状态以对应 Release 说明为准。可选择[从源码构建](#从源码构建)。下载两个安装包和同一版本的 `SHA256SUMS` 后，可在下载目录执行 `shasum -a 256 -c SHA256SUMS` 检查文件完整性。
 
 ## 快速开始
 
@@ -116,7 +116,21 @@ python3 Scripts/integration.py .build/PortFlow.app/Contents/MacOS/portflow
 
 [图形界面](Sources/PortFlowApp)、[命令行与连接管理](Sources/PortFlowCLI) 共用[配置和状态模块](Sources/PortFlowCore)。提交问题时请附 macOS 版本、复现步骤和脱敏日志。修改配置或连接行为时，请补充相应测试。
 
-[构建工作流](.github/workflows/build.yml) 对分支推送、拉取请求和手动运行执行测试与打包，产物保留 14 天。发布新版本时更新 [Info.plist](Scripts/Info.plist) 的版本号和构建号，并补充[更新记录](CHANGELOG.md)。主分支构建通过或推送匹配的 `vX.Y.Z` 标签后，[发布工作流](.github/workflows/release.yml) 会收集该次构建的安装包，校验后创建 GitHub Release。已发布版本的附件保持原样。[发布说明配置](.github/release.yml) 按拉取请求标签归类更新。
+[构建工作流](.github/workflows/build.yml) 对分支推送、拉取请求和手动运行执行测试与打包，产物保留 14 天。发布新版本时更新 [Info.plist](Scripts/Info.plist) 的版本号和构建号，并补充[更新记录](CHANGELOG.md)。主分支构建通过或推送匹配的 `vX.Y.Z` 标签后，[发布工作流](.github/workflows/release.yml) 会使用独立的签名环境处理该次构建。签名、Apple 公证或校验失败时，工作流会停止发布。已发布版本的附件保持原样。[发布说明配置](.github/release.yml) 按拉取请求标签归类更新。
+
+### 配置签名
+
+在 GitHub 的 `macos-release` 环境中，限制部署来源为 `main` 分支和 `v*` 标签。请使用该环境的变量和密钥，不要把签名文件或密码提交到仓库。
+
+| 名称 | 类型 | 内容 |
+| --- | --- | --- |
+| `APPLE_TEAM_ID` | Variable | Developer ID 所属团队 ID |
+| `DEVELOPER_ID_P12` | Secret | 包含 Developer ID Application 证书和私钥的加密 P12 文件，使用 Base64 编码 |
+| `DEVELOPER_ID_PASSWORD` | Secret | 上述 P12 的导出密码 |
+| `APPLE_ID` | Secret | 有该团队公证权限的 Apple 账号 |
+| `APPLE_APP_PASSWORD` | Secret | 为公证单独生成的 App 专用密码 |
+
+在 Actions 中手动运行 **Build macOS**，保留勾选「仅验证签名与公证」即可在主分支验证配置并下载签名后的测试产物。测试模式不会创建标签或改动已有 Release。拉取请求只运行普通构建，无法通过该工作流读取签名环境。签名任务使用临时钥匙串，发布任务只下载已签名的产物。
 
 ## 许可证
 

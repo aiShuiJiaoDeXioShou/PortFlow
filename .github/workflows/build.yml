@@ -6,6 +6,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      signing_test:
+        description: "仅验证签名与公证，保存产物但不发布（main 分支）"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -63,3 +68,4 @@ jobs:
       contents: write
     with:
       version: ${{ needs.build.outputs.version }}
+      signing_test: ${{ github.event_name == 'workflow_dispatch' && inputs.signing_test }}
