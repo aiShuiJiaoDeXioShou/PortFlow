@@ -1,5 +1,4 @@
 import PortFlowCore
-import ServiceManagement
 import SwiftUI
 
 struct Badge: View {
@@ -72,7 +71,8 @@ struct Sidebar: View {
       HStack {
         Button("新建隧道", systemImage: "plus") { model.editor = Draft() }
         Spacer()
-        SettingsLink { Label("设置", systemImage: "gearshape") }.labelStyle(.iconOnly).help("设置")
+        Button("设置", systemImage: "gearshape") { PreferencesWindow.show() }
+          .labelStyle(.iconOnly).help("设置")
       }
       .buttonStyle(.borderless).padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -228,7 +228,11 @@ struct Quick: View {
       } label: {
         Label("打开主窗口", systemImage: "macwindow").menuActionLabel()
       }
-      SettingsLink {
+      Button {
+        dismiss()
+        // Wait for the menu panel to give up key status before presenting settings.
+        DispatchQueue.main.async { PreferencesWindow.show() }
+      } label: {
         Label("设置…", systemImage: "gearshape").menuActionLabel()
       }
       Divider().padding(.horizontal, 9).padding(.vertical, 3)
@@ -238,44 +242,6 @@ struct Quick: View {
         Text("退出 PortFlow").menuActionLabel()
       }
     }.buttonStyle(.plain).padding(6).frame(width: 313)
-  }
-}
-struct Preferences: View {
-  @State private var login = SMAppService.mainApp.status == .enabled
-  @State private var info = ""
-  var body: some View {
-    Form {
-      Section {
-        Toggle(
-          "登录时打开 PortFlow",
-          isOn: Binding(
-            get: { login },
-            set: { value in
-              do {
-                if value {
-                  try SMAppService.mainApp.register()
-                } else {
-                  try SMAppService.mainApp.unregister()
-                }
-                login = SMAppService.mainApp.status == .enabled
-                info =
-                  SMAppService.mainApp.status == .requiresApproval ? "请在系统设置的登录项中允许 PortFlow。" : ""
-              } catch { info = error.localizedDescription }
-            }))
-        if !info.isEmpty { Text(info).foregroundStyle(.secondary) }
-        Text("关闭窗口后仍可在菜单栏管理连接。退出应用会保留后台隧道，需单独断开。").foregroundStyle(.secondary)
-      }
-      Section("命令行") {
-        LabeledContent("程序位置") { Text(Command.tool.path).lineLimit(2).textSelection(.enabled) }
-        Button("复制命令行路径") { copyText(Command.tool.path) }
-        Button("打开配置目录") {
-          let url = Store().directory
-          try? FileManager.default.createDirectory(
-            at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-          NSWorkspace.shared.open(url)
-        }
-      }
-    }.formStyle(.grouped).frame(width: 440, height: 310)
   }
 }
 @main struct PortFlowApp: App {
@@ -290,6 +256,9 @@ struct Preferences: View {
     }.windowToolbarStyle(.unified).defaultSize(width: 810, height: 475)
       .commands {
         SidebarCommands()
+        CommandGroup(replacing: .appSettings) {
+          Button("设置…") { PreferencesWindow.show() }.keyboardShortcut(",", modifiers: .command)
+        }
         CommandGroup(after: .newItem) {
           Button("新建隧道…") { model.editor = Draft() }.keyboardShortcut("n")
           Button("编辑当前隧道…") { if let t = model.chosen { model.editor = Draft(t) } }
@@ -304,6 +273,5 @@ struct Preferences: View {
         systemName: model.states.values.contains { $0.state == "failed" }
           ? "exclamationmark.icloud" : "point.3.connected.trianglepath.dotted")
     }.menuBarExtraStyle(.window)
-    Settings { Preferences() }
   }
 }

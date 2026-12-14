@@ -43,11 +43,22 @@ jobs:
               [[ "$tag_sha" == "$GITHUB_SHA" ]] || { echo "Version tag already points elsewhere"; exit 1; }
             fi
           fi
-          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          # Direct pushes have no PR titles for GitHub's generated notes.
+          gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_SHA" \
+            -H "Accept: application/vnd.github.raw+json" > "$RUNNER_TEMP/changelog.md"
+          awk -v version="$VERSION" '
+            /^## / { if (found) exit; found = ($2 == version); next }
+            found && NF { if (!heading++) print "## 本次更新\n"; print }
+            END { if (heading) print "" }
+          ' "$RUNNER_TEMP/changelog.md" > "$RUNNER_TEMP/notes.md"
+          cat >> "$RUNNER_TEMP/notes.md" <<'NOTES'
+          ## 安装
+
           **macOS 14+ · Apple Silicon 与 Intel 通用版**
 
-          下载 **DMG**，将 PortFlow 拖入「应用程序」。也可下载 **ZIP** 解压安装。两者均内置命令行工具。
-          应用、命令行工具和磁盘映像均已使用 Developer ID 签名，应用和磁盘映像已通过 Apple 公证。可使用 SHA256SUMS 校验下载文件，或从对应标签自行构建。
+          打开 **DMG**，将 PortFlow 拖入「应用程序」。也可以解压 **ZIP** 安装。两者都包含命令行工具。
+
+          应用和 DMG 已通过 Developer ID 签名和 Apple 公证。下载两个安装包及 `SHA256SUMS` 后，可在下载目录运行 `shasum -a 256 -c SHA256SUMS` 校验文件。
 
           [安装和 CLI 使用说明](https://github.com/aiShuiJiaoDeXioShou/PortFlow#安装) · [版本记录](https://github.com/aiShuiJiaoDeXioShou/PortFlow/blob/main/CHANGELOG.md)
           NOTES

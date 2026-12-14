@@ -73,7 +73,8 @@ enum Command {
   @Published var editor: Draft?
   @Published var deleteTarget: Tunnel?
   @Published var cliSheet = false
-  @Published var logs: [String] = []
+  private var logLines: [String] = []
+  @Published private(set) var events: [ConnectionEvent] = []
   @Published var showLogs = false
   @Published var query = ""
   var chosen: Tunnel? { tunnels.first { $0.id == selection } }
@@ -100,7 +101,10 @@ enum Command {
       for t in items { current[t.id] = try Runtime(store, t.id).status() }
       if current != states { states = current }
       let lines = try showLogs ? chosen.map { try Runtime(store, $0.id).logs() } ?? [] : []
-      if lines != logs { logs = lines }
+      if lines != logLines {
+        logLines = lines
+        events = lines.reversed().map(ConnectionEvent.init)
+      }
       lastFailure = nil
     } catch {
       if lastFailure != error.localizedDescription {

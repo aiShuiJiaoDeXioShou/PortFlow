@@ -30,7 +30,9 @@ PortFlow 管理 SSH 本地端口转发。把开发服务器上的 API、数据�
 
 从 [GitHub Releases](https://github.com/aiShuiJiaoDeXioShou/PortFlow/releases) 下载通用版 DMG，将 PortFlow 拖入「应用程序」。也可以解压 ZIP 安装。两个安装包都包含命令行工具。
 
-v1.0.3 和普通 CI 测试包采用临时签名，未经 Apple 公证，macOS 可能提示无法验证开发者。后续版本的签名和公证状态以对应 Release 说明为准。可选择[从源码构建](#从源码构建)。下载两个安装包和同一版本的 `SHA256SUMS` 后，可在下载目录执行 `shasum -a 256 -c SHA256SUMS` 检查文件完整性。
+从 v1.0.4 起，GitHub Releases 提供的应用、命令行工具和 DMG 均使用 Developer ID 签名，应用和 DMG 均通过 Apple 公证。v1.0.3 和普通 CI 构建产物使用临时签名，未经公证。
+
+如需校验文件完整性，下载同一版本的 DMG、ZIP 和 `SHA256SUMS`，在下载目录执行 `shasum -a 256 -c SHA256SUMS`。也可选择[从源码构建](#从源码构建)。
 
 ## 快速开始
 
@@ -116,7 +118,7 @@ python3 Scripts/integration.py .build/PortFlow.app/Contents/MacOS/portflow
 
 [图形界面](Sources/PortFlowApp)、[命令行与连接管理](Sources/PortFlowCLI) 共用[配置和状态模块](Sources/PortFlowCore)。提交问题时请附 macOS 版本、复现步骤和脱敏日志。修改配置或连接行为时，请补充相应测试。
 
-[构建工作流](.github/workflows/build.yml) 对分支推送、拉取请求和手动运行执行测试与打包，产物保留 14 天。发布新版本时更新 [Info.plist](Scripts/Info.plist) 的版本号和构建号，并补充[更新记录](CHANGELOG.md)。主分支构建通过或推送匹配的 `vX.Y.Z` 标签后，[发布工作流](.github/workflows/release.yml) 会使用独立的签名环境处理该次构建。签名、Apple 公证或校验失败时，工作流会停止发布。已发布版本的附件保持原样。[发布说明配置](.github/release.yml) 按拉取请求标签归类更新。
+[构建工作流](.github/workflows/build.yml) 对分支推送、拉取请求和手动运行执行测试与打包，产物保留 14 天。发布新版本时更新 [Info.plist](Scripts/Info.plist) 的版本号和构建号，并补充[更新记录](CHANGELOG.md)。主分支或匹配的 `vX.Y.Z` 标签构建通过后，若该版本尚未发布，构建工作流会在独立环境中完成签名和 Apple 公证。只有校验通过的安装包才会交给[发布工作流](.github/workflows/release.yml) 上传。已发布版本的附件保持原样。[发布说明配置](.github/release.yml) 按拉取请求标签归类更新。
 
 ### 配置签名
 
@@ -131,6 +133,8 @@ python3 Scripts/integration.py .build/PortFlow.app/Contents/MacOS/portflow
 | `APPLE_APP_PASSWORD` | Secret | 为公证单独生成的 App 专用密码 |
 
 在 Actions 中手动运行 **Build macOS**，保留勾选「仅验证签名与公证」即可在主分支验证配置并下载签名后的测试产物。测试模式不会创建标签或改动已有 Release。拉取请求只运行普通构建，无法通过该工作流读取签名环境。签名任务使用临时钥匙串，发布任务只下载已签名的产物。
+
+公证等待时间较长时，可在主分支手动运行 **Check Apple notarization**，填入构建页面地址中 `/actions/runs/` 后的数字编号。它会按签名任务的起止时间和文件名筛选 Apple 的近期记录，显示应用和 DMG 的提交时间及状态，查询不会重新提交安装包。
 
 ## 许可证
 

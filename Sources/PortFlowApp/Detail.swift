@@ -68,9 +68,19 @@ struct TunnelDetail: View {
   let t: Tunnel
   var status: TunnelStatus { model.state(t) }
   var busy: Bool { model.busy.contains(t.id) }
-  @State private var copied = false
 
   var body: some View {
+    ScrollViewReader { proxy in
+      details.onChange(of: model.showLogs) {
+        model.reload()
+        if model.showLogs {
+          withAnimation { proxy.scrollTo("connection-log", anchor: .top) }
+        }
+      }
+    }
+  }
+
+  private var details: some View {
     Form {
       Section {
         ConnectionDiagram(tunnel: t, state: status)
@@ -91,17 +101,8 @@ struct TunnelDetail: View {
         LabeledContent {
           Text(t.destination).monospaced().lineLimit(1).truncationMode(.middle).help(t.destination)
             .textSelection(.enabled)
-          Button {
-            copyText(t.destination)
-            copied = true
-            Task {
-              try? await Task.sleep(for: .seconds(1.3))
-              copied = false
-            }
-          } label: {
-            Label("复制 SSH 地址", systemImage: copied ? "checkmark" : "doc.on.doc")
-          }
-          .buttonStyle(.borderless).labelStyle(.iconOnly).help("复制 SSH 地址")
+          CopyAction(title: "复制 SSH 地址") { t.destination }
+            .buttonStyle(.borderless).labelStyle(.iconOnly).help("复制 SSH 地址")
         } label: {
           Label("SSH 服务器", systemImage: "server.rack")
         }
@@ -110,17 +111,13 @@ struct TunnelDetail: View {
       }
       Section {
         DisclosureGroup(isExpanded: $model.showLogs) {
-          if model.logs.isEmpty { Text("暂无连接记录").foregroundStyle(.secondary) }
-          ForEach(Array(model.logs.reversed().enumerated()), id: \.offset) { _, entry in
-            Text(entry).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-          }
+          ConnectionLog(events: model.events)
         } label: {
           HStack {
             Text("连接日志")
             Spacer()
             if model.showLogs {
-              Button("复制日志") { copyText(model.logs.joined(separator: "\n")) }.buttonStyle(
-                .borderless)
+              Text("\(model.events.count) 条").font(.callout).foregroundStyle(.secondary)
             } else if status.state == "connected", let since = status.since {
               Label(
                 "上次连接  "
@@ -132,7 +129,10 @@ struct TunnelDetail: View {
               Text(t.id).font(.caption.monospaced()).foregroundStyle(.secondary)
             }
           }
-        }.onChange(of: model.showLogs) { model.reload() }
+          .contentShape(Rectangle())
+          .onTapGesture { model.showLogs.toggle() }
+        }
+        .id("connection-log")
       }
     }
     .formStyle(.grouped)
