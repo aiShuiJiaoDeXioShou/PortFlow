@@ -98,7 +98,8 @@ jobs:
     concurrency:
       group: portflow-sign-${{ needs.build.outputs.version }}
       cancel-in-progress: false
-    timeout-minutes: 110
+    # Allow up to two hours each for the app and the disk image.
+    timeout-minutes: 260
     env:
       VERSION: ${{ needs.build.outputs.version }}
     steps:

@@ -56,9 +56,17 @@ xcrun notarytool store-credentials PortFlow --keychain "$keychain" --apple-id "$
 unset APPLE_ID APPLE_APP_PASSWORD
 
 notarize() {
-    local response="$work/response.json" status
+    local response="$work/response.json" status result=0
+    echo "Submitting $(basename "$2") to Apple for notarization"
     xcrun notarytool submit "$1" --keychain "$keychain" --keychain-profile PortFlow \
-        --wait --timeout 45m --output-format json > "$response"
+        --wait --timeout 2h --output-format json > "$response" || result=$?
+    if [[ "$result" == 124 ]]; then
+        echo "::error::Timed out waiting for Apple to notarize $(basename "$2"). Apple continues processing. Run Check Apple notarization with run_id=$GITHUB_RUN_ID before retrying."
+        exit 124
+    elif [[ "$result" != 0 ]]; then
+        echo "::error::Notarization failed for $(basename "$2") (exit $result)."
+        exit "$result"
+    fi
     status=$(plutil -extract status raw "$response")
     echo "Notarization $(plutil -extract id raw "$response"): $status"
     [[ "$status" == Accepted ]] || exit 1
