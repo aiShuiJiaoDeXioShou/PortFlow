@@ -6,9 +6,6 @@ on:
       version:
         type: string
         required: true
-      signing_test:
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -18,77 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  check:
-    outputs:
-      exists: ${{ steps.check.outputs.exists }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      GH_REPO: ${{ github.repository }}
-      VERSION: ${{ inputs.version }}
-    steps:
-      - name: Check version and existing releases
-        id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            [[ "$GITHUB_REF_NAME" == "v$VERSION" ]]
-            relation=$(gh api "repos/$GH_REPO/compare/$GITHUB_SHA...main" --jq .status)
-            [[ "$relation" == identical || "$relation" == ahead ]]
-          else
-            [[ "$GITHUB_REF" == refs/heads/main ]]
-          fi
-          if gh release view "v$VERSION" --json tagName; then
-            echo 'exists=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'exists=false' >> "$GITHUB_OUTPUT"
-          fi
-
-  sign:
-    needs: check
-    if: needs.check.outputs.exists == 'false' || inputs.signing_test
-    runs-on: macos-26
-    environment: macos-release
-    timeout-minutes: 110
-    env:
-      VERSION: ${{ inputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: PortFlow-${{ inputs.version }}-universal
-          path: unsigned
-      - name: Verify the build archive before signing
-        working-directory: unsigned
-        run: |
-          shasum -a 256 -c SHA256SUMS
-          mkdir -p ../.build
-          ditto -x -k "PortFlow-$VERSION-universal.zip" ../.build
-      - name: Sign, notarize and staple the app and disk image
-        env:
-          RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
-          DEVELOPER_ID_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        run: Scripts/sign-release.sh
-      - name: Save verified installers
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: PortFlow-${{ inputs.version }}-signed
-          path: dist/${{ inputs.version }}/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 14
-
   publish:
-    needs: sign
-    if: ${{ !inputs.signing_test }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
